@@ -69,13 +69,13 @@ services:
     volumes:
       - './monitoring/blackbox.yml:/etc/prometheus/blackbox.yml'
     command: '--config.file=/etc/prometheus/blackbox.yml'
-  alertmanager:
-    image: prom/alertmanager
-    container_name: alertmanager
-    restart: always
-    volumes:
-      - './monitoring/alertmanager.yml:/etc/prometheus/alertmanager.yml'
-    command: '--config.file=/etc/prometheus/alertmanager.yml'
+  # alertmanager:
+  #   image: prom/alertmanager
+  #   container_name: alertmanager
+  #   restart: always
+  #   volumes:
+  #     - './monitoring/alertmanager.yml:/etc/prometheus/alertmanager.yml'
+  #   command: '--config.file=/etc/prometheus/alertmanager.yml'
   node-exporter:
     image: quay.io/prometheus/node-exporter:latest
     container_name: node-exporter
@@ -92,14 +92,14 @@ services:
       - './monitoring/sql/:/etc/prometheus/'
     pid: host
     restart: always
-  grafana:
-    image: grafana/grafana-oss
-    container_name: grafana
-    restart: always
-    volumes:
-      - './monitoring/grafana/:/var/lib/grafana/'
-    ports:
-      - 13000:3000
+  # grafana:
+  #   image: grafana/grafana-oss
+  #   container_name: grafana
+  #   restart: always
+  #   volumes:
+  #     - './monitoring/grafana/:/var/lib/grafana/'
+  #   ports:
+  #     - 13000:3000
 
   cron:
     build:

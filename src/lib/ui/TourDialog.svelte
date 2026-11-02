@@ -4,6 +4,9 @@
 	import LuggageIcon from 'lucide-svelte/icons/luggage';
 	import WheelchairIcon from 'lucide-svelte/icons/accessibility';
 	import PersonIcon from 'lucide-svelte/icons/user';
+	import QrCodeIcon from 'lucide-svelte/icons/qr-code';
+	import QRScanner from '$lib/ui/QRScanner.svelte';
+
 	import { t } from '$lib/i18n/translation';
 
 	import { Button } from '$lib/shadcn/button';
@@ -30,6 +33,25 @@
 	import { BabyIcon } from 'lucide-svelte';
 	import { posToLocation } from '$lib/map/Location';
 	import Marker from '$lib/map/Marker.svelte';
+
+	import { browser } from '$app/environment';
+
+	let isMobile = $state(false);
+
+	$effect(() => {
+		if (!browser) return;
+
+		const mediaQuery = window.matchMedia('(max-width: 767px)');
+
+		const update = () => {
+			isMobile = mediaQuery.matches;
+		};
+
+		update();
+		mediaQuery.addEventListener('change', update);
+
+		return () => mediaQuery.removeEventListener('change', update);
+	});
 
 	let {
 		tours = $bindable(),
@@ -127,6 +149,17 @@
 
 	const threshold = new Date();
 	threshold.setMinutes(threshold.getMinutes() + MIN_PREP);
+
+	let scannerOpen = $state(false);
+	let scannedHash: string | null = null;
+
+	function handleScan(value: string) {
+		scannedHash = value;
+
+		console.log('Scanned hash:', value);
+
+		// You can now send it to your SvelteKit server.
+	}
 </script>
 
 <Dialog.Root
@@ -140,7 +173,7 @@
 	<Dialog.Content class="container max-h-screen">
 		<Dialog.Header>
 			<div class="flex items-center justify-between pr-4">
-				<Dialog.Title>Tour Details</Dialog.Title>
+				<Dialog.Title>Tour Details Mobile</Dialog.Title>
 				<div>
 					{#if tours && tours.length > 1}
 						{#each tours as tour, i}
@@ -162,14 +195,24 @@
 			</div>
 		</Dialog.Header>
 		<Dialog.Description>
-			<div class="grid-rows-auto grid grid-cols-2 gap-4">
-				{@render overview()}
-				{@render mapView()}
-				<div class="col-span-2">{@render details()}</div>
-				{#if tour?.cancelled}
-					<div class="col-span-2">{@render message()}</div>
-				{/if}
-			</div>
+			{#if isMobile}
+				<div class="grid-rows-auto">
+					{@render overview()}
+					{@render details()}
+					{#if tour?.cancelled}
+						<div class="col-span-2">{@render message()}</div>
+					{/if}
+				</div>
+			{:else}
+				<div class="grid-rows-auto grid grid-cols-2 gap-4">
+					{@render overview()}
+					{@render mapView()}
+					<div class="col-span-2">{@render details()}</div>
+					{#if tour?.cancelled}
+						<div class="col-span-2">{@render message()}</div>
+					{/if}
+				</div>
+			{/if}
 		</Dialog.Description>
 	</Dialog.Content>
 </Dialog.Root>
@@ -288,101 +331,125 @@
 			<Card.Description>Wegpunkte, Abfahrtszeiten und Kundeninformationen</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head>Abfahrt</Table.Head>
-						<Table.Head>Adresse</Table.Head>
-						<Table.Head>Kunde</Table.Head>
-						<Table.Head>Tel. Kunde</Table.Head>
-						<Table.Head>Ein-/Ausstieg</Table.Head>
-						{#if events?.some((e) => e.kidsZeroToTwo !== 0)}
-							<TableHead>0-2 Jahre</TableHead>
-						{/if}
-						{#if events?.some((e) => e.kidsThreeToFour !== 0)}
-							<TableHead>3-4 Jahre</TableHead>
-						{/if}
-						{#if events?.some((e) => e.kidsFiveToSix !== 0)}
-							<TableHead>5-6 Jahre</TableHead>
-						{/if}
-						<Table.Head>Status</Table.Head>
-					</Table.Row>
-				</Table.Header>
+			{#if isMobile}
+				{@render eventInfo()}
+			{:else}
+				<Table.Root>
+					<Table.Header>
+						<Table.Row>
+							<Table.Head>Abfahrt</Table.Head>
+							<Table.Head>Adresse</Table.Head>
+							<Table.Head>Kunde</Table.Head>
+							<Table.Head>Tel. Kunde</Table.Head>
+							<Table.Head>Ein-/Ausstieg</Table.Head>
+							{#if events?.some((e) => e.kidsZeroToTwo !== 0)}
+								<TableHead>0-2 Jahre</TableHead>
+							{/if}
+							{#if events?.some((e) => e.kidsThreeToFour !== 0)}
+								<TableHead>3-4 Jahre</TableHead>
+							{/if}
+							{#if events?.some((e) => e.kidsFiveToSix !== 0)}
+								<TableHead>5-6 Jahre</TableHead>
+							{/if}
+							<Table.Head>Status</Table.Head>
+						</Table.Row>
+					</Table.Header>
 
-				<Table.Body>
-					{#if events}
-						{#each events as event}
-							<Table.Row>
-								<Table.Cell>
-									{new Date(getScheduledEventTime(event))
-										.toLocaleString(LOCALE)
-										.slice(0, -3)
-										.replace(',', ' ')}
-								</Table.Cell>
-								<Table.Cell>{event.address}</Table.Cell>
-								<Table.Cell>
-									{event.customerName}
-								</Table.Cell>
-								<Table.Cell>
-									{event.customerPhone}
-								</Table.Cell>
-								<Table.Cell
-									class="flex items-center gap-2 {event.isPickup
-										? 'text-green-500'
-										: 'text-red-500'}"
-								>
-									{#if event.isPickup}
-										<ArrowRight class="size-4" />
-									{:else}
-										<ArrowLeft class="size-4" />
-									{/if}
-									{#if event.wheelchairs}
-										<span title={t.booking.foldableWheelchair}
-											><WheelchairIcon class="size-4" /></span
-										>
-									{/if}
-									<span class="flex items-center" title={t.booking.bookingFor(event.passengers)}>
-										<PersonIcon class="size-4" />
-										{event.passengers}
-									</span>
-									{#if event.luggage === 1}
-										<span class="flex items-center" title={t.booking.handLuggage}>
-											<LuggageIcon class="size-4" />
+					<Table.Body>
+						{#if events}
+							{#each events as event}
+								<Table.Row>
+									<Table.Cell>
+										{new Date(getScheduledEventTime(event))
+											.toLocaleString(LOCALE)
+											.slice(0, -3)
+											.replace(',', ' ')}
+									</Table.Cell>
+									<Table.Cell>{event.address}</Table.Cell>
+									<Table.Cell>
+										{event.customerName}
+									</Table.Cell>
+									<Table.Cell>
+										{event.customerPhone}
+									</Table.Cell>
+									<Table.Cell
+										class="flex items-center gap-2 {event.isPickup
+											? 'text-green-500'
+											: 'text-red-500'}"
+									>
+										{#if event.isPickup}
+											<ArrowRight class="size-4" />
+										{:else}
+											<ArrowLeft class="size-4" />
+										{/if}
+										{#if event.wheelchairs}
+											<span title={t.booking.foldableWheelchair}
+												><WheelchairIcon class="size-4" /></span
+											>
+										{/if}
+										<span class="flex items-center" title={t.booking.bookingFor(event.passengers)}>
+											<PersonIcon class="size-4" />
+											{event.passengers}
 										</span>
-									{:else if event.luggage === 3}
-										<span class="flex items-center" title={t.booking.heavyLuggage}>
-											<LuggageIcon class="size-4" />
-											<LuggageIcon class="size-4" />
-										</span>
+										{#if event.luggage === 1}
+											<span class="flex items-center" title={t.booking.handLuggage}>
+												<LuggageIcon class="size-4" />
+											</span>
+										{:else if event.luggage === 3}
+											<span class="flex items-center" title={t.booking.heavyLuggage}>
+												<LuggageIcon class="size-4" />
+												<LuggageIcon class="size-4" />
+											</span>
+										{/if}
+									</Table.Cell>
+									{#if events?.some((e) => e.kidsZeroToTwo !== 0)}
+										{@render kids(event.isPickup, event.kidsZeroToTwo)}
 									{/if}
-								</Table.Cell>
-								{#if events?.some((e) => e.kidsZeroToTwo !== 0)}
-									{@render kids(event.isPickup, event.kidsZeroToTwo)}
-								{/if}
-								{#if events?.some((e) => e.kidsThreeToFour !== 0)}
-									{@render kids(event.isPickup, event.kidsThreeToFour)}
-								{/if}
-								{#if events?.some((e) => e.kidsFiveToSix !== 0)}
-									{@render kids(event.isPickup, event.kidsFiveToSix)}
-								{/if}
-								<Table.Cell>
-									{#if event.isPickup && event.ticketChecked}
-										<span class="text-green-500">Ticket verifiziert</span>
-									{:else if event.isPickup && !event.cancelled && event.scheduledTimeEnd + event.nextLegDuration < Date.now()}
-										<span class="text-red-500">Ticket nicht verifiziert</span>
-									{:else if event.cancelled}
-										<span class="text-orange-400"
-											>{event.cancelledByCustomer
-												? 'vom Kunden Storniert'
-												: 'vom Unternehmen Storniert'}</span
-										>
+									{#if events?.some((e) => e.kidsThreeToFour !== 0)}
+										{@render kids(event.isPickup, event.kidsThreeToFour)}
 									{/if}
-								</Table.Cell>
-							</Table.Row>
-						{/each}
+									{#if events?.some((e) => e.kidsFiveToSix !== 0)}
+										{@render kids(event.isPickup, event.kidsFiveToSix)}
+									{/if}
+									<Table.Cell>
+										{#if event.isPickup && event.ticketChecked}
+											<span class="text-green-500">Ticket verifiziert</span>
+										{:else if event.isPickup && !event.cancelled && event.scheduledTimeEnd + event.nextLegDuration < Date.now()}
+											<span class="text-red-500">Ticket nicht verifiziert</span>
+										{:else if event.cancelled}
+											<span class="text-orange-400"
+												>{event.cancelledByCustomer
+													? 'vom Kunden Storniert'
+													: 'vom Unternehmen Storniert'}</span
+											>
+										{/if}
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
+			{/if}
+		</Card.Content>
+	</Card.Root>
+{/snippet}
+
+{#snippet eventInfo()}
+	<Card.Root class="max-h-80 overflow-y-auto">
+		<Card.Content>
+			<div class="grid grid-flow-row grid-cols-2 flex-col gap-2">
+				<div class="space-y-4">
+					<Button onclick={() => (scannerOpen = true)}>Scan QR Code</Button>
+					{#if scannedHash !== null}
+						<p class="text-sm">Scanned hash: {scannedHash}</p>
 					{/if}
-				</Table.Body>
-			</Table.Root>
+					<QRScanner
+						bind:open={scannerOpen}
+						onScan={handleScan}
+						onClose={() => (scannerOpen = false)}
+					/>
+				</div>
+			</div>
 		</Card.Content>
 	</Card.Root>
 {/snippet}
