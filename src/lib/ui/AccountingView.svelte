@@ -409,7 +409,7 @@
 {/snippet}
 
 {#snippet filterOptions()}
-	<div class="grid gap-2 pb-4 pt-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+	<div class="grid gap-2 pb-4 pt-4 max-md:w-full max-md:grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
 		{#if isAdmin}
 			<Select
 				bind:selectedIdx={selectedCompanyIdx}
@@ -480,10 +480,10 @@
 {/snippet}
 
 <div>
-	<Card.Header>
+	<Card.Header class="max-md:px-0">
 		<Card.Title>Abrechnung</Card.Title>
 	</Card.Header>
-	<Card.Content>
+	<Card.Content class="max-md:px-0">
 		<div class="flex flex-row justify-start">
 			{@render filterOptions()}
 		</div>

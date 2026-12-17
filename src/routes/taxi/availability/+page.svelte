@@ -421,7 +421,7 @@
 				<th class="pr-2 text-left font-semibold">
 					<Popover.Root>
 						<Popover.Trigger class="inline-flex items-center gap-1">
-							{t.automaticAvailability}
+							<span class="max-md:sr-only">{t.automaticAvailability}</span>
 							<Info class="size-4" aria-hidden="true" />
 						</Popover.Trigger>
 						<Popover.Content class="w-80 text-sm font-normal">
@@ -463,7 +463,7 @@
 						/>
 					</td>
 					<td
-						class="h-full pr-2 align-middle font-mono text-sm font-semibold leading-none tracking-tight"
+						class="h-full pr-2 align-middle font-mono text-sm font-semibold leading-none tracking-tight max-md:sticky max-md:left-0 max-md:bg-card"
 					>
 						{#if 'company' in v}
 							<AddVehicle vehicle={v} text={v.licensePlate} />
@@ -529,7 +529,7 @@
 {/snippet}
 
 <Card.Root>
-	<div class="flex justify-between">
+	<div class="flex justify-between max-md:flex-col">
 		<Card.Header>
 			{#if data.companyCoordinates}
 				<Card.Title>Fahrzeuge und Touren</Card.Title>
@@ -542,7 +542,9 @@
 			{/if}
 		</Card.Header>
 
-		<div class="flex gap-4 p-6 font-semibold leading-none tracking-tight">
+		<div
+			class="flex gap-4 p-6 font-semibold leading-none tracking-tight max-md:flex-wrap max-md:p-4"
+		>
 			<div class="flex gap-1">
 				{#if !data.isAdmin}
 					<AvailabilityPercent availabilityCoverage={data.availabilityPercent ?? 0} class="mr-4" />
@@ -574,7 +576,7 @@
 		</div>
 	</div>
 
-	<Card.Content>
+	<Card.Content class="max-md:overflow-x-auto max-md:px-4">
 		<div class="mb-4 min-h-12">
 			<Message msg={message} fadeDuration={800} />
 		</div>

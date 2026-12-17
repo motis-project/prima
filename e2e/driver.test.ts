@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
+import { writeFileSync } from 'fs';
 import { sql } from 'kysely';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import QRCode from 'qrcode';
 import { hashPassword } from '../src/lib/server/auth/password';
 import { DAY, HOUR, MINUTE, SECOND } from '../src/lib/util/time';
 import { login, in6Days, execSQL, TAXI_OWNER, offset, dayString, logout } from './utils';
@@ -16,6 +20,22 @@ const fromTime = in6Days.getTime();
 const toTime = in6Days.getTime() + DAY - SECOND;
 const taxiOwnerEmail = TAXI_OWNER.email;
 const customerEmail = 'driver-test-customer@test.de';
+
+const seededTicketCode = '12345';
+const cameraFeed = join(tmpdir(), 'prima-e2e-ticket.y4m');
+writeQrCodeVideo(seededTicketCode, cameraFeed);
+
+test.use({
+	permissions: ['camera'],
+	launchOptions: {
+		slowMo: 200,
+		args: [
+			'--use-fake-ui-for-media-stream',
+			'--use-fake-device-for-media-stream',
+			`--use-file-for-fake-video-capture=${cameraFeed}`
+		]
+	}
+});
 
 test.beforeAll(async () => {
 	const taxiOwnerPasswordHash = await hashPassword(TAXI_OWNER.password);
@@ -259,4 +279,80 @@ test('Update availability', async ({ page }) => {
 	);
 
 	await logout(page);
+});
+
+// Writes an uncompressed video showing the QR code, to be used as the browser's fake camera.
+function writeQrCodeVideo(content: string, path: string) {
+	const [width, height, scale] = [640, 480, 10];
+	const { data, size } = QRCode.create(content).modules;
+	const left = Math.floor((width - size * scale) / 2);
+	const top = Math.floor((height - size * scale) / 2);
+	const luma = Buffer.alloc(width * height, 235);
+	for (let y = 0; y < size * scale; ++y) {
+		for (let x = 0; x < size * scale; ++x) {
+			if (data[Math.floor(y / scale) * size + Math.floor(x / scale)]) {
+				luma[(top + y) * width + left + x] = 16;
+			}
+		}
+	}
+	const frame = Buffer.concat([
+		Buffer.from('FRAME\n'),
+		luma,
+		Buffer.alloc((width * height) / 2, 128)
+	]);
+	const header = Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\n`);
+	writeFileSync(path, Buffer.concat([header, frame, frame]));
+}
+
+async function openSecondTour(page: Page) {
+	await page.goto(`/taxi/availability?offset=${offset}&date=${dayString}`);
+	await page.waitForTimeout(1000);
+	await page.getByTestId(`GR-TU-11-${dayString}T09:00:00.000Z`).locator('div').click();
+	await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
+}
+
+test('Scan ticket in tour dialog on mobile', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await login(page, TAXI_OWNER);
+	await openSecondTour(page);
+
+	const dialog = page.getByRole('dialog');
+	expect(await dialog.evaluate((e) => e.scrollWidth <= window.innerWidth)).toBe(true);
+	await expect(page.getByText('Ticket verifiziert')).toBeHidden();
+
+	await page.getByRole('button', { name: 'Ticket scannen' }).click();
+	await expect(page.getByText('Ticket gültig, Fahrpreis: 3,00')).toBeVisible();
+
+	await openSecondTour(page);
+	await expect(page.getByText('Ticket verifiziert')).toBeVisible();
+});
+
+test('Enter ticket PIN and fare in tour dialog', async ({ page }) => {
+	await login(page, TAXI_OWNER);
+	await openSecondTour(page);
+	const pin = page.getByPlaceholder('Ticket-PIN');
+	const fare = page.getByLabel('Taxameter');
+
+	await pin.fill('abc');
+	expect(await pin.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(false);
+
+	await pin.fill('99999');
+	await pin.press('Enter');
+	await expect(page.getByText('Ticket ungültig')).toBeVisible();
+
+	await pin.fill(seededTicketCode);
+	await pin.press('Enter');
+	await expect(page.getByText('Ticket gültig, Fahrpreis: 3,00')).toBeVisible();
+
+	for (const invalid of ['abc', '0,00', '12,345', '1234']) {
+		await fare.fill(invalid);
+		expect(await fare.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(false);
+	}
+
+	await fare.fill('12,05');
+	await fare.press('Enter');
+	await expect(page.getByText('Taxameterstand gespeichert')).toBeVisible();
+
+	await openSecondTour(page);
+	await expect(fare).toHaveValue('12,05');
 });

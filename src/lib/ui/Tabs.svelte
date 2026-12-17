@@ -6,7 +6,7 @@
 	const handleClick = (tabValue: number) => () => (activeTabValue = tabValue);
 </script>
 
-<ul class="flex">
+<ul class="flex max-md:flex-wrap">
 	{#each items as item}
 		<li>
 			<button
@@ -20,7 +20,7 @@
 		</li>
 	{/each}
 </ul>
-<div class="rounded-md border border-border p-4">
+<div class="rounded-md border border-border p-4 max-md:p-2">
 	{#each items as item}
 		{#if activeTabValue == item.value}
 			<item.component />
