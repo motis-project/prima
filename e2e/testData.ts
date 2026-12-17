@@ -294,7 +294,7 @@ export async function seedTourWithEvents(options: SeedTourWithEventsOptions) {
 			${tourId},
 			NULL,
 			${options.customerId},
-			'seed-ticket-code',
+			'12345',
 			FALSE,
 			300,
 			FALSE,

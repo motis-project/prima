@@ -4,7 +4,7 @@
 	const { data } = $props();
 </script>
 
-<div class="w-[1440px]">
+<div class="md:w-[1440px]">
 	<AccountingView
 		isAdmin={false}
 		tours={data.tours}

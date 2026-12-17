@@ -35,7 +35,7 @@
 		data-testid={v?.licensePlate ?? 'add-vehicle'}
 		class={buttonVariants({
 			variant: 'outline',
-			class: `${useWFit ? 'w-fit' : `w-32`} justify-start text-left font-normal`
+			class: `${useWFit ? 'w-fit' : 'w-32 max-md:w-fit max-md:px-2'} justify-start text-left font-normal`
 		})}
 	>
 		{#if v == undefined}

@@ -26,6 +26,7 @@
 	import { getScheduledEventTime } from '$lib/util/getScheduledEventTime';
 	import { env } from '$env/dynamic/public';
 	import CancelMessageDialog from './CancelMessageDialog.svelte';
+	import TicketAndFareEntry from './TicketAndFareEntry.svelte';
 	import TableHead from '$lib/shadcn/table/table-head.svelte';
 	import { BabyIcon } from 'lucide-svelte';
 	import { posToLocation } from '$lib/map/Location';
@@ -38,13 +39,6 @@
 		tours: TourWithRequests[] | undefined;
 		isAdmin: boolean;
 	} = $props();
-	const displayFare = (fare: number | null) => {
-		if (!fare) {
-			return '-';
-		}
-		let res: string = Math.floor(fare / 100) + ',' + (fare % 100);
-		return res;
-	};
 
 	let tourIndex = $state(0);
 	$effect(() => {
@@ -137,9 +131,9 @@
 		}
 	}}
 >
-	<Dialog.Content class="container max-h-screen">
+	<Dialog.Content class="container max-h-dvh w-full grid-cols-1 overflow-y-auto max-md:p-4">
 		<Dialog.Header>
-			<div class="flex items-center justify-between pr-4">
+			<div class="flex flex-wrap items-center justify-between gap-2 pr-4">
 				<Dialog.Title>Tour Details</Dialog.Title>
 				<div>
 					{#if tours && tours.length > 1}
@@ -162,12 +156,12 @@
 			</div>
 		</Dialog.Header>
 		<Dialog.Description>
-			<div class="grid-rows-auto grid grid-cols-2 gap-4">
+			<div class="grid-rows-auto grid gap-4 max-md:grid-cols-1 md:grid-cols-2">
 				{@render overview()}
 				{@render mapView()}
-				<div class="col-span-2">{@render details()}</div>
+				<div class="md:col-span-2">{@render details()}</div>
 				{#if tour?.cancelled}
-					<div class="col-span-2">{@render message()}</div>
+					<div class="md:col-span-2">{@render message()}</div>
 				{/if}
 			</div>
 		</Dialog.Description>
@@ -199,13 +193,13 @@
 
 					<div class="rounded bg-primary-foreground p-2">Kennzeichen</div>
 					<div class="rounded bg-primary-foreground p-2 text-right">{tour!.licensePlate}</div>
-
-					<div class="rounded bg-primary-foreground p-2">Preis</div>
-					<div class="rounded bg-primary-foreground p-2 text-right">
-						{displayFare(tour!.fare)} €
-					</div>
 				{/if}
 			</div>
+			{#if tour && !tour.cancelled && !isAdmin}
+				{#key tour.tourId}
+					<TicketAndFareEntry bind:tour={tours![tourIndex]} />
+				{/key}
+			{/if}
 		</Card.Content>
 	</Card.Root>
 {/snippet}
@@ -269,7 +263,7 @@
 			}}
 			style={getStyle('light', 0)}
 			zoom={10}
-			class="h-full w-full rounded-lg border shadow"
+			class="h-full w-full rounded-lg border shadow max-md:order-last max-md:h-64"
 			attribution={"&copy; <a href='http://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a>"}
 		>
 			{#if fromCompany && toCompany}
@@ -282,14 +276,14 @@
 {/snippet}
 
 {#snippet details()}
-	<Card.Root class="max-h-80 overflow-y-auto">
+	<Card.Root class="overflow-y-auto md:max-h-80">
 		<Card.Header>
 			<Card.Title>Tour Details</Card.Title>
 			<Card.Description>Wegpunkte, Abfahrtszeiten und Kundeninformationen</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<Table.Root>
-				<Table.Header>
+			<Table.Root class="max-md:block">
+				<Table.Header class="max-md:hidden">
 					<Table.Row>
 						<Table.Head>Abfahrt</Table.Head>
 						<Table.Head>Adresse</Table.Head>
@@ -309,7 +303,9 @@
 					</Table.Row>
 				</Table.Header>
 
-				<Table.Body>
+				<Table.Body
+					class="max-md:block max-md:[&_td]:px-0 max-md:[&_td]:py-0.5 max-md:[&_tr]:flex max-md:[&_tr]:flex-col max-md:[&_tr]:py-3"
+				>
 					{#if events}
 						{#each events as event}
 							<Table.Row>
@@ -319,12 +315,19 @@
 										.slice(0, -3)
 										.replace(',', ' ')}
 								</Table.Cell>
-								<Table.Cell>{event.address}</Table.Cell>
+								<Table.Cell>
+									<a class="link" href="geo:{event.lat},{event.lng}?q={event.lat},{event.lng}">
+										{event.address}
+									</a>
+								</Table.Cell>
 								<Table.Cell>
 									{event.customerName}
 								</Table.Cell>
 								<Table.Cell>
-									{[event.customerPhone, event.customerEmail].filter(Boolean).join(' / ')}
+									{#if event.customerPhone}
+										<a class="link" href="tel:{event.customerPhone}">{event.customerPhone}</a> /
+									{/if}
+									{event.customerEmail}
 								</Table.Cell>
 								<Table.Cell
 									class="flex items-center gap-2 {event.isPickup

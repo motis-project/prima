@@ -69,7 +69,7 @@ test('Move tour to vehicle with cancelled tour', async ({ page }) => {
 	await page.mouse.up();
 	// Cancel Tour
 	await page.getByText('Stornieren').click();
-	await page.getByRole('textbox').fill('test');
+	await page.getByRole('dialog', { name: 'Tour stornieren' }).getByRole('textbox').fill('test');
 	await page.getByText('Stornieren bestätigen').click();
 	// Book new Tour
 	await page.goto('/debug');
